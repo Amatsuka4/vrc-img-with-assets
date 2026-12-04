@@ -1,8 +1,8 @@
 <template>
-  <div class="canvas-container" role="group" :aria-label="filename">
-    <v-stage :config="size">
-      <v-layer>
-        <v-image :config="{ image, ...size }" />
+  <div ref="container" class="canvas-container" role="group" :aria-label="filename">
+    <v-stage v-if="scale > 0" class="canvas-stage" :config="size">
+      <v-layer :config="{ scaleX: scale, scaleY: scale }">
+        <v-image :config="{ image, ...imageSize }" />
         <v-image
           v-for="(config, index) in additionalConfigs"
           :key="index"
@@ -18,19 +18,46 @@ import type { LoadedImage } from '~/utils/readImage'
 
 const props = defineProps<LoadedImage & { additionalImages: LoadedImage[] }>()
 
-const size = computed(() => {
-  const scale = Math.min(1, 640 / props.image.naturalWidth, 480 / props.image.naturalHeight)
-  return {
-    width: props.image.naturalWidth * scale,
-    height: props.image.naturalHeight * scale,
-  }
+const container = useTemplateRef<HTMLDivElement>('container')
+const availableWidth = ref(0)
+const availableHeight = ref(0)
+
+function measureCanvasSpace() {
+  availableWidth.value = container.value?.clientWidth ?? 0
+  availableHeight.value = window.innerHeight * 0.75
+}
+
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  measureCanvasSpace()
+  observer = new ResizeObserver(measureCanvasSpace)
+  if (container.value) observer.observe(container.value)
+  window.addEventListener('resize', measureCanvasSpace)
 })
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('resize', measureCanvasSpace)
+})
+
+const imageSize = computed(() => ({
+  width: props.image.naturalWidth,
+  height: props.image.naturalHeight,
+}))
+const scale = computed(() => Math.min(
+  availableWidth.value / imageSize.value.width,
+  availableHeight.value / imageSize.value.height,
+))
+const size = computed(() => ({
+  width: imageSize.value.width * scale.value,
+  height: imageSize.value.height * scale.value,
+}))
 
 const additionalConfigs = computed(() => props.additionalImages.map(({ image }) => {
   const scale = Math.min(
     1,
-    size.value.width / 2 / image.naturalWidth,
-    size.value.height / 2 / image.naturalHeight,
+    imageSize.value.width / 2 / image.naturalWidth,
+    imageSize.value.height / 2 / image.naturalHeight,
   )
   return {
     image,
@@ -43,9 +70,11 @@ const additionalConfigs = computed(() => props.additionalImages.map(({ image }) 
 
 <style scoped>
 .canvas-container {
+  margin-top: 16px;
+}
+
+.canvas-stage {
   width: max-content;
-  max-width: 100%;
-  margin: 16px auto 0;
-  overflow: auto;
+  margin-inline: auto;
 }
 </style>
