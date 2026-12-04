@@ -21,24 +21,7 @@ const props = defineProps<LoadedImage & { additionalImages: LoadedImage[] }>()
 const container = useTemplateRef<HTMLDivElement>('container')
 const availableWidth = ref(0)
 const availableHeight = ref(0)
-
-function measureCanvasSpace() {
-  availableWidth.value = container.value?.clientWidth ?? 0
-  availableHeight.value = window.innerHeight * 0.75
-}
-
 let observer: ResizeObserver | undefined
-onMounted(() => {
-  measureCanvasSpace()
-  observer = new ResizeObserver(measureCanvasSpace)
-  if (container.value) observer.observe(container.value)
-  window.addEventListener('resize', measureCanvasSpace)
-})
-
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  window.removeEventListener('resize', measureCanvasSpace)
-})
 
 const imageSize = computed(() => ({
   width: props.image.naturalWidth,
@@ -66,6 +49,23 @@ const additionalConfigs = computed(() => props.additionalImages.map(({ image }) 
     draggable: true,
   }
 }))
+
+function measureCanvasSpace() {
+  availableWidth.value = container.value?.clientWidth ?? 0
+  availableHeight.value = window.innerHeight * 0.75
+}
+
+onMounted(() => {
+  measureCanvasSpace()
+  observer = new ResizeObserver(measureCanvasSpace)
+  if (container.value) observer.observe(container.value)
+  window.addEventListener('resize', measureCanvasSpace)
+})
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  window.removeEventListener('resize', measureCanvasSpace)
+})
 </script>
 
 <style scoped>
