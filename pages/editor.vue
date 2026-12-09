@@ -1,29 +1,36 @@
 <template>
-  <main>
-    <h1>アバター写真と使用アセットを紐づけた画像を作るWebアプリ（名称未定）</h1>
-    <section class="image-editor">
-      <ImageLoader
-        label="ベース画像を選択"
-        @loadstart="handleBaseLoadStart"
-        @load="handleBaseLoad"
-        @error="handleImageError"
-      />
-      <ImageLoader
-        :key="additionalLoaderKey"
-        label="追加画像を選択"
-        multiple
-        @loadstart="error = ''"
-        @load="handleAdditionalLoad"
-        @error="handleImageError"
-      />
-      <p v-if="error" role="alert">{{ error }}</p>
-      <ImagePreview
-        v-if="baseImage"
-        v-bind="baseImage"
-        :additional-images="additionalImages"
-      />
-    </section>
-  </main>
+  <div>
+    <header class="editor-header">
+      <h1>
+        <NuxtLink to="/">アバター写真と使用アセットを紐づけた画像を作るWebアプリ（名称未定）</NuxtLink>
+      </h1>
+      <button type="button" disabled>エクスポート</button>
+    </header>
+    <main>
+      <section class="image-editor">
+        <ImageLoader
+          label="ベース画像を選択"
+          @loadstart="handleBaseLoadStart"
+          @load="handleBaseLoad"
+          @error="handleImageError"
+        />
+        <ImageLoader
+          :key="additionalLoaderKey"
+          label="追加画像を選択"
+          multiple
+          @loadstart="error = ''"
+          @load="handleAdditionalLoad"
+          @error="handleImageError"
+        />
+        <p v-if="error" role="alert">{{ error }}</p>
+        <ImagePreview
+          v-if="baseImage"
+          v-bind="baseImage"
+          :additional-images="additionalImages"
+        />
+      </section>
+    </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -54,6 +61,25 @@ function handleImageError() {
 </script>
 
 <style scoped>
+.editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  border-bottom: 1px solid #ddd;
+}
+
+.editor-header a {
+  color: inherit;
+}
+
+.editor-header button {
+  padding: 6px 12px;
+  font: inherit;
+  white-space: nowrap;
+}
+
 .image-editor {
   margin-top: 24px;
 }
