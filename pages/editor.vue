@@ -13,7 +13,7 @@
           v-if="!baseImage"
           class="canvas-image-picker"
           label="ベース画像を追加"
-          @loadstart="handleBaseLoadStart"
+          @loadstart="error = ''"
           @load="handleBaseLoad"
           @error="handleImageError"
         />
@@ -37,24 +37,15 @@
         </div>
       </aside>
       <section class="editor-canvas" aria-label="キャンバス">
-        <p v-if="error" role="alert">{{ error }}</p>
+        <p v-if="error && !baseImage" role="alert">{{ error }}</p>
         <ImagePreview
           v-if="baseImage"
           v-bind="baseImage"
           :additional-images="additionalImages"
         />
       </section>
-      <aside class="editor-sidebar" aria-label="追加画像">
-        <ImageLoader
-          :key="additionalLoaderKey"
-          label="追加画像を選択"
-          multiple
-          @loadstart="error = ''"
-          @load="handleAdditionalLoad"
-          @error="handleImageError"
-        />
+      <aside v-if="baseImage" class="editor-sidebar" aria-label="アセット">
         <button
-          v-if="baseImage"
           type="button"
           class="asset-add"
           aria-haspopup="dialog"
@@ -72,7 +63,7 @@
       <div class="asset-dialog-header">
         <div class="asset-tabs" role="tablist" aria-label="追加する項目">
           <button
-            v-for="tab in ASSET_DIALOG_TABS"
+            v-for="(tab, index) in ASSET_DIALOG_TABS"
             :id="`asset-dialog-tab-${tab.id}`"
             :key="tab.id"
             type="button"
@@ -82,10 +73,10 @@
             :aria-controls="`asset-dialog-panel-${tab.id}`"
             :tabindex="activeAssetTab === tab.id ? 0 : -1"
             @click="activeAssetTab = tab.id"
-            @keydown.left.prevent="focusAssetTab(tab.id === 'asset' ? 'text' : 'asset')"
-            @keydown.right.prevent="focusAssetTab(tab.id === 'asset' ? 'text' : 'asset')"
-            @keydown.home.prevent="focusAssetTab('asset')"
-            @keydown.end.prevent="focusAssetTab('text')"
+            @keydown.left.prevent="focusAssetTab(index - 1)"
+            @keydown.right.prevent="focusAssetTab(index + 1)"
+            @keydown.home.prevent="focusAssetTab(0)"
+            @keydown.end.prevent="focusAssetTab(ASSET_DIALOG_TABS.length - 1)"
           >{{ tab.label }}</button>
         </div>
         <form method="dialog">
@@ -109,6 +100,23 @@
         aria-labelledby="asset-dialog-tab-text"
         tabindex="0"
       />
+      <div
+        v-show="activeAssetTab === 'image'"
+        id="asset-dialog-panel-image"
+        class="asset-image-panel"
+        role="tabpanel"
+        aria-labelledby="asset-dialog-tab-image"
+      >
+        <ImageLoader
+          class="canvas-image-picker"
+          label="画像を選択"
+          multiple
+          @loadstart="error = ''"
+          @load="handleAdditionalLoad"
+          @error="handleImageError"
+        />
+        <p v-if="error" role="alert">{{ error }}</p>
+      </div>
     </dialog>
   </div>
 </template>
@@ -116,26 +124,18 @@
 <script setup lang="ts">
 import type { LoadedImage } from '~/utils/readImage'
 
-type AssetTab = 'asset' | 'text'
-
 const ASSET_DIALOG_TABS = [
   { id: 'asset', label: 'アセット' },
   { id: 'text', label: 'テキスト' },
+  { id: 'image', label: '画像' },
 ] as const
 
 const baseImage = shallowRef<LoadedImage | null>(null)
 const additionalImages = shallowRef<LoadedImage[]>([])
 const baseThumbnail = useTemplateRef<HTMLDivElement>('baseThumbnail')
 const assetDialog = useTemplateRef<HTMLDialogElement>('assetDialog')
-const activeAssetTab = ref<AssetTab>('asset')
-const additionalLoaderKey = ref(0)
+const activeAssetTab = ref<(typeof ASSET_DIALOG_TABS)[number]['id']>('asset')
 const error = ref('')
-
-function handleBaseLoadStart() {
-  error.value = ''
-  additionalImages.value = []
-  additionalLoaderKey.value++
-}
 
 function handleBaseLoad([image]: LoadedImage[]) {
   if (image) baseImage.value = image
@@ -143,7 +143,9 @@ function handleBaseLoad([image]: LoadedImage[]) {
 
 function removeBaseImage() {
   baseImage.value = null
-  handleBaseLoadStart()
+  additionalImages.value = []
+  activeAssetTab.value = 'asset'
+  error.value = ''
 }
 
 function handleAdditionalLoad(images: LoadedImage[]) {
@@ -154,9 +156,12 @@ function handleImageError() {
   error.value = '画像を読み込めませんでした。別の画像を選択してください。'
 }
 
-function focusAssetTab(tab: AssetTab) {
-  activeAssetTab.value = tab
-  assetDialog.value?.querySelector<HTMLButtonElement>(`#asset-dialog-tab-${tab}`)?.focus()
+function focusAssetTab(index: number) {
+  const { length } = ASSET_DIALOG_TABS
+  const tab = ASSET_DIALOG_TABS[(index + length) % length]
+  if (!tab) return
+  activeAssetTab.value = tab.id
+  assetDialog.value?.querySelector<HTMLButtonElement>(`#asset-dialog-tab-${tab.id}`)?.focus()
 }
 
 watchEffect(() => {
@@ -240,7 +245,6 @@ watchEffect(() => {
 
 .asset-add {
   width: 100%;
-  margin-top: 12px;
   color: inherit;
   font: inherit;
 }
@@ -270,6 +274,11 @@ watchEffect(() => {
   border-bottom: 1px solid var(--editor-border-color);
 }
 
+.asset-tabs {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .asset-dialog-close,
 .asset-tab {
   padding: 4px 8px;
@@ -292,7 +301,8 @@ watchEffect(() => {
   border-bottom-color: #a78bfa;
 }
 
-.asset-url-row {
+.asset-url-row,
+.asset-image-panel {
   margin-top: 16px;
 }
 
